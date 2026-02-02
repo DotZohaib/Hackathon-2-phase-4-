@@ -1,0 +1,33 @@
+# Phase 4 Implementation Checklist
+
+- [ ] **Infrastructure Setup**
+    - [ ] Verify Minikube installation and status.
+    - [ ] Enable Ingress addon: `minikube addons enable ingress`.
+    - [ ] Configure local Docker env: `eval $(minikube docker-env)`.
+
+- [ ] **Backend Containerization**
+    - [ ] Create `backend/Dockerfile` with multi-stage build (builder + final).
+    - [ ] Create `.dockerignore` for backend (exclude venv, __pycache__, .git).
+    - [ ] Build Backend Image: `docker build -t backend:v1 ./backend`.
+    - [ ] Verify local run: `docker run -p 8000:8000 --env-file backend/.env backend:v1`.
+
+- [ ] **Frontend Containerization**
+    - [ ] Create `frontend/Dockerfile` with multi-stage build (deps + builder + runner).
+    - [ ] Create `.dockerignore` for frontend (exclude node_modules, .next, .git).
+    - [ ] Build Frontend Image: `docker build -t frontend:v1 ./frontend`.
+    - [ ] Verify local run: `docker run -p 3000:3000 frontend:v1`.
+
+- [ ] **Helm Chart Development**
+    - [ ] Initialize Helm Chart: `helm create hackathon-app`.
+    - [ ] Clean up default template bloat.
+    - [ ] Create `charts/backend` template (Deployment + Service).
+    - [ ] Create `charts/frontend` template (Deployment + Service).
+    - [ ] Configure `charts/postgres` or define external service mapping.
+    - [ ] Define `values.yaml` for both environments and secrets placeholders.
+
+- [ ] **Deployment & Verification**
+    - [ ] Create `secrets.yaml` (gitignored) with real API keys and DB URL.
+    - [ ] Deploy to Minikube: `helm install hackathon-app ./hackathon-app -f secrets.yaml`.
+    - [ ] Verify Pods: `kubectl get pods`.
+    - [ ] Verify Services: `kubectl get svc`.
+    - [ ] Verify Ingress: `kubectl get ingress` and test access via `curl` or browser.

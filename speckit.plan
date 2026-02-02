@@ -1,0 +1,34 @@
+# Cloud-Native Architecture Plan
+
+## 1. Docker Build Strategy
+- **Optimization:** We will use multi-stage builds for both Frontend and Backend to ensure lean production images.
+- **Backend:**
+    - Stage 1 `builder`: Install `uv` or `pip`, setup venv, install dependenceis from `pyproject.toml`.
+    - Stage 2 `final`: Copy specfic venv from `builder`, copy `app/` code.
+    - Entrypoint: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+- **Frontend:**
+    - Stage 1 `deps`: `npm ci`.
+    - Stage 2 `builder`: `npm run build`.
+    - Stage 3 `runner`: Alpine node image. Copy `.next/standalone`, public assets, and static files.
+    - Entrypoint: `node server.js`.
+
+## 2. Helm Chart Structure
+- **Design Pattern:** Umbrella Chart approach for modularity.
+- **Root Chart:** `hackathon-app` (manages global values and dependencies).
+- **Sub-charts:**
+    - `charts/backend` (Deployment, Service for FastAPI).
+    - `charts/frontend` (Deployment, Service for Next.js).
+    - `charts/postgres` (StatefulSet, Service, PVC) - *Optional: Use Bitnami dependency if allowed, else simple local definition.*
+    - Shared `templates/_helpers.tpl` for consistent naming/labels.
+
+## 3. Configuration & Injection
+- **Environment Variables:**
+    - All config will be extracted to `values.yaml` in the Helm chart.
+    - Application pods reads these from K8s `ConfigMap` (non-sensitive) and `Secret` (sensitive).
+- **Secrets Management:**
+    - We will define a `Secret` resource in Helm.
+    - Values for secrets will be passed during `helm install` via `--set` or a separate `secrets.yaml` (which is gitignored).
+    - **Keys to Manage:**
+        - `DATABASE_URL`: Constructed dynamically in Helm templates or passed fully.
+        - `GEMINI_API_KEY`: Injected into Backend.
+        - `NEXT_PUBLIC_API_URL`: Injected into Frontend (build time) or runtime via public config.

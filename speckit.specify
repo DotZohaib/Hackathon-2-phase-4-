@@ -1,0 +1,56 @@
+# Phase 4: Local Kubernetes Deployment - Specifications
+
+## 1. Containerization Requirements
+
+### Backend (FastAPI)
+- **Base Image:** Official Python 3.14-slim (or compatible version mirroring local dev).
+- **Build Strategy:** Multi-stage build to minimize image size.
+    - *Builder Stage:* Install build dependencies and compiles Python packages.
+    - *Final Stage:* Copy installed packages and application code.
+- **Dependencies:** Managed via `uv` or `pip` using `pyproject.toml`.
+- **Exposed Port:** 8000.
+- **Environment:** Must accept standard FastAPI environment variables (DATABASE_URL, API_KEYS, etc.).
+- **Health Check:** `/health` or `/` endpoint status 200.
+
+### Frontend (Next.js)
+- **Base Image:** Official Node.js 20-alpine (or compatible).
+- **Build Strategy:** Multi-stage build.
+    - *Deps Stage:* Install dependencies (respecting `package-lock.json`).
+    - *Builder Stage:* Run `npm run build`.
+    - *Runner Stage:* Production optimized image, copying `.next/standalone` (if configured) or standard `.next` folder.
+- **Exposed Port:** 3000.
+- **Environment:** Runtime configuration for API URL (avoid baking in build-time URLs if possible, or use Next.js public runtime config).
+
+## 2. Local Container Registry Context
+- **Strategy:** Leverage Minikube's built-in Docker daemon.
+    - *Command:* `eval $(minikube docker-env)`.
+    - *Benefit:* Direct image availability to the cluster; no need to push to an external registry or run a local registry service.
+    - *Fallback:* If using a different local cluster (e.g., Kind), a local registry container would be required, but strictly strictly targeting Minikube as per constraints.
+
+## 3. Kubernetes Resource Requirements
+
+### Compute & Network
+- **Backend Deployment:**
+    - Replicas: 1 (Scale to 2+ for testing load balancing).
+    - Resources: Limit CPU 500m, Memory 512Mi. Requests CPU 100m, Memory 128Mi.
+    - Liveness/Readiness Probes targeting health endpoints.
+- **Frontend Deployment:**
+    - Replicas: 1.
+    - Resources: Limit CPU 500m, Memory 512Mi.
+- **PostgreSQL (Database):**
+    - StatefulSet (preferred for data persistence) or simple Deployment for dev.
+    - PersistentVolumeClaim (PVC) for `postgres-data`.
+
+### Configuration & Security
+- **ConfigMaps:**
+    - Non-sensitive configuration (e.g., `LOG_LEVEL`, `ALLOWED_ORIGINS`).
+- **Secrets:**
+    - Sensitive data (e.g., `DATABASE_URL`, `GEMINI_API_KEY`).
+    - *Injection:* Mounted as environment variables.
+
+## 4. Ingress & Access Strategy
+- **Primary:** Minikube Ingress Addon (NGINX Controller).
+    - Host-based routing (e.g., `app.local` -> Frontend, `api.app.local` -> Backend).
+    - Requires editing local `hosts` file.
+- **Development/Fallback:** `kubectl port-forward`.
+    - Direct access to services for debugging (e.g., `localhost:8000` -> Backend Service).
